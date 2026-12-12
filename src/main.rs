@@ -3,11 +3,11 @@ use dotenv::dotenv;
 use serenity::{
     async_trait,
     builder::{
-        CreateActionRow, CreateEmbed, CreateEmbedFooter, CreateInputText,
+        CreateActionRow, CreateCommand, CreateEmbed, CreateEmbedFooter, CreateInputText,
         CreateInteractionResponse, CreateInteractionResponseMessage, CreateModal,
     },
     model::{
-        application::{command::Command, interaction::Interaction},
+        application::{command::Command, Interaction}, // Fixed import here!
         gateway::Ready,
         Timestamp,
     },
@@ -22,13 +22,11 @@ impl EventHandler for Handler {
     async fn ready(&self, ctx: Context, ready: Ready) {
         println!("✅ Logged in as {}", ready.user.name);
 
-        // Register the /changelog slash command globally
-        let _ = Command::create_global_application_command(&ctx.http, |command| {
-            command
-                .name("changelog")
-                .description("Create a professional Zynova changelog embed")
-        })
-        .await;
+        // Fixed for Serenity 0.12: Use CreateCommand and set_global_commands
+        let changelog_cmd = CreateCommand::new("changelog")
+            .description("Create a professional Zynova changelog embed");
+
+        let _ = Command::set_global_commands(&ctx.http, vec![changelog_cmd]).await;
     }
 
     async fn interaction_create(&self, ctx: Context, interaction: Interaction) {
@@ -106,6 +104,24 @@ impl EventHandler for Handler {
             }
         }
     }
+
+    // This triggers every time the bot joins a new server
+    async fn guild_create(&self, ctx: Context, guild: serenity::model::guild::Guild, _is_new: Option<bool>) {
+        // Get the allowed ID from the environment variables
+        let allowed_guild = env::var("ALLOWED_GUILD_ID").unwrap_or_default();
+        
+        // If the ID doesn't match the Zynova server, leave immediately
+        if guild.id.to_string() != allowed_guild {
+            println!("⚠️ Bot was added to an unauthorized server ({}). Leaving...", guild.id);
+            
+            let _ = guild.owner_id.create_dm_channel(&ctx.http).await.map(|channel| async move {
+                let _ = channel.say(&ctx.http, "This is a private bot for Zynova Development. You are not authorized to use it. Goodbye.").await;
+            });
+
+            // Actually leave the server
+            let _ = guild.leave(&ctx.http).await;
+        }
+    }
 }
 
 #[tokio::main]
@@ -140,4 +156,4 @@ async fn main() {
     if let Err(why) = client.start().await {
         println!("❌ Client error: {:?}", why);
     }
-          }
+    }
