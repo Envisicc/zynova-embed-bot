@@ -111,13 +111,17 @@ impl EventHandler for Handler {
         if guild.id.to_string() != allowed_guild {
             println!("⚠️ Bot was added to an unauthorized server ({}). Leaving...", guild.id);
             
-            // Clone the Http client to avoid borrow checker errors
+            // Clone the Http client so we can use it in the spawned task AND for leaving the server
             let http = ctx.http.clone();
+            let owner_id = guild.owner_id;
             
-            // Send a DM to the owner (using `http` directly instead of a move closure)
-            if let Ok(dm) = http.create_dm_channel(guild.owner_id).await {
-                let _ = dm.say(&http, "This is a private bot for Zynova Development. You are not authorized to use it. Goodbye.").await;
-            }
+            // Spawn a task to DM the owner so it doesn't block the leave function
+            tokio::spawn(async move {
+                // In Serenity 0.12, you call create_dm_channel on the UserId
+                if let Ok(dm) = owner_id.create_dm_channel(&http).await {
+                    let _ = dm.say(&http, "This is a private bot for Zynova Development. You are not authorized to use it. Goodbye.").await;
+                }
+            });
 
             // Leave the server
             let _ = guild.leave(&http).await;
