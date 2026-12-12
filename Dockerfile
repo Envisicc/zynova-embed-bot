@@ -4,8 +4,8 @@
 FROM rust:slim AS builder
 WORKDIR /app
 
-# 1. Copy only the Cargo files
-COPY Cargo.toml Cargo.lock ./
+# 1. Copy ONLY the Cargo.toml (Removed Cargo.lock so it doesn't fail)
+COPY Cargo.toml ./
 
 # 2. Create a dummy main.rs to trick Cargo into compiling ONLY dependencies
 RUN mkdir src && echo "fn main() {}" > src/main.rs
