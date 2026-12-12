@@ -31,7 +31,8 @@ impl EventHandler for Handler {
 
     async fn interaction_create(&self, ctx: Context, interaction: Interaction) {
         // 1. Handle Slash Command (Show the Modal Form)
-        if let Interaction::ApplicationCommand(command) = &interaction {
+        // NOTE: In Serenity 0.12, it is Interaction::Command, not ApplicationCommand
+        if let Interaction::Command(command) = &interaction {
             if command.data.name == "changelog" {
                 let modal = CreateModal::new("changelog_modal", "Zynova Changelog Builder")
                     .components(vec![
@@ -111,19 +112,19 @@ impl EventHandler for Handler {
         if guild.id.to_string() != allowed_guild {
             println!("⚠️ Bot was added to an unauthorized server ({}). Leaving...", guild.id);
             
-            // Clone the Http client so we can use it in the spawned task AND for leaving the server
             let http = ctx.http.clone();
             let owner_id = guild.owner_id;
             
-            // Spawn a task to DM the owner so it doesn't block the leave function
+            // Clone the http client AGAIN for the spawned task so we don't borrow the original
+            let http_clone = http.clone();
+            
             tokio::spawn(async move {
-                // In Serenity 0.12, you call create_dm_channel on the UserId
-                if let Ok(dm) = owner_id.create_dm_channel(&http).await {
-                    let _ = dm.say(&http, "This is a private bot for Zynova Development. You are not authorized to use it. Goodbye.").await;
+                if let Ok(dm) = owner_id.create_dm_channel(&http_clone).await {
+                    let _ = dm.say(&http_clone, "This is a private bot for Zynova Development. You are not authorized to use it. Goodbye.").await;
                 }
             });
 
-            // Leave the server
+            // This works now because `http` wasn't moved into the closure
             let _ = guild.leave(&http).await;
         }
     }
@@ -156,4 +157,4 @@ async fn main() {
     if let Err(why) = client.start().await {
         println!("❌ Client error: {:?}", why);
     }
-}
+                }
