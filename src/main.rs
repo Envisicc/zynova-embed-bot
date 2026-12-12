@@ -7,7 +7,11 @@ use serenity::{
         CreateInteractionResponse, CreateInteractionResponseMessage, CreateModal,
     },
     model::{
-        application::{command::Command, component::ActionRowComponent, Interaction}, // <-- Added ActionRowComponent here
+        application::{
+            command::Command, 
+            ActionRowComponent, // <-- FIXED: Removed `component::`
+            Interaction
+        },
         gateway::Ready,
         Timestamp,
     },
@@ -64,7 +68,7 @@ impl EventHandler for Handler {
                 let mut changes = String::new();
                 let mut color_hex = String::from("#5865F2"); // Default Discord blurple
 
-                // FIX: Unwrap the ActionRowComponent to get the InputText field
+                // Extract inputs from the form
                 for row in &modal.data.components {
                     for component in &row.components {
                         if let ActionRowComponent::InputText(input) = component {
@@ -155,4 +159,4 @@ async fn main() {
     if let Err(why) = client.start().await {
         println!("❌ Client error: {:?}", why);
     }
-                }
+                    }
