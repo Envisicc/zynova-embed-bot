@@ -7,7 +7,7 @@ use serenity::{
         CreateInteractionResponse, CreateInteractionResponseMessage, CreateModal,
     },
     model::{
-        application::{command::Command, Interaction},
+        application::{command::Command, component::ActionRowComponent, Interaction}, // <-- Added ActionRowComponent here
         gateway::Ready,
         Timestamp,
     },
@@ -31,7 +31,6 @@ impl EventHandler for Handler {
 
     async fn interaction_create(&self, ctx: Context, interaction: Interaction) {
         // 1. Handle Slash Command (Show the Modal Form)
-        // NOTE: In Serenity 0.12, it is Interaction::Command, not ApplicationCommand
         if let Interaction::Command(command) = &interaction {
             if command.data.name == "changelog" {
                 let modal = CreateModal::new("changelog_modal", "Zynova Changelog Builder")
@@ -65,19 +64,21 @@ impl EventHandler for Handler {
                 let mut changes = String::new();
                 let mut color_hex = String::from("#5865F2"); // Default Discord blurple
 
-                // Extract inputs from the form
+                // FIX: Unwrap the ActionRowComponent to get the InputText field
                 for row in &modal.data.components {
-                    for input in &row.components {
-                        match input.custom_id.as_str() {
-                            "title_input" => title = input.value.clone().unwrap_or_default(),
-                            "changes_input" => changes = input.value.clone().unwrap_or_default(),
-                            "color_input" => {
-                                let val = input.value.clone().unwrap_or_default();
-                                if val.starts_with('#') && val.len() == 7 {
-                                    color_hex = val;
+                    for component in &row.components {
+                        if let ActionRowComponent::InputText(input) = component {
+                            match input.custom_id.as_str() {
+                                "title_input" => title = input.value.clone().unwrap_or_default(),
+                                "changes_input" => changes = input.value.clone().unwrap_or_default(),
+                                "color_input" => {
+                                    let val = input.value.clone().unwrap_or_default();
+                                    if val.starts_with('#') && val.len() == 7 {
+                                        color_hex = val;
+                                    }
                                 }
+                                _ => {}
                             }
-                            _ => {}
                         }
                     }
                 }
@@ -114,8 +115,6 @@ impl EventHandler for Handler {
             
             let http = ctx.http.clone();
             let owner_id = guild.owner_id;
-            
-            // Clone the http client AGAIN for the spawned task so we don't borrow the original
             let http_clone = http.clone();
             
             tokio::spawn(async move {
@@ -124,7 +123,6 @@ impl EventHandler for Handler {
                 }
             });
 
-            // This works now because `http` wasn't moved into the closure
             let _ = guild.leave(&http).await;
         }
     }
