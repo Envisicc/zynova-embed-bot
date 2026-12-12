@@ -8,8 +8,8 @@ use serenity::{
     },
     model::{
         application::{
-            command::Command, 
-            ActionRowComponent, // <-- FIXED: Removed `component::`
+            Command, // FIXED: Removed `command::`
+            ActionRowComponent,
             Interaction
         },
         gateway::Ready,
@@ -159,4 +159,4 @@ async fn main() {
     if let Err(why) = client.start().await {
         println!("❌ Client error: {:?}", why);
     }
-                    }
+                }
