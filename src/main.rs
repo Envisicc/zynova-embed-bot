@@ -7,7 +7,7 @@ use serenity::{
         CreateInteractionResponse, CreateInteractionResponseMessage, CreateModal,
     },
     model::{
-        application::{command::Command, Interaction}, // Fixed import here!
+        application::{command::Command, Interaction},
         gateway::Ready,
         Timestamp,
     },
@@ -22,7 +22,7 @@ impl EventHandler for Handler {
     async fn ready(&self, ctx: Context, ready: Ready) {
         println!("✅ Logged in as {}", ready.user.name);
 
-        // Fixed for Serenity 0.12: Use CreateCommand and set_global_commands
+        // Register the /changelog slash command
         let changelog_cmd = CreateCommand::new("changelog")
             .description("Create a professional Zynova changelog embed");
 
@@ -72,7 +72,6 @@ impl EventHandler for Handler {
                             "changes_input" => changes = input.value.clone().unwrap_or_default(),
                             "color_input" => {
                                 let val = input.value.clone().unwrap_or_default();
-                                // Check if valid hex code (starts with # and is 7 chars long)
                                 if val.starts_with('#') && val.len() == 7 {
                                     color_hex = val;
                                 }
@@ -85,7 +84,7 @@ impl EventHandler for Handler {
                 // Format the description: Replace "+ " and "\n+" with a bullet point "• "
                 let formatted_desc = changes.replace("+ ", "• ").replace("\n+", "\n•");
                 
-                // Convert hex string to u32 integer for Serenity
+                // Convert hex string to u32 integer
                 let color_int = u32::from_str_radix(color_hex.trim_start_matches('#'), 16).unwrap_or(0x5865F2);
 
                 // Build the Embed
@@ -107,39 +106,36 @@ impl EventHandler for Handler {
 
     // This triggers every time the bot joins a new server
     async fn guild_create(&self, ctx: Context, guild: serenity::model::guild::Guild, _is_new: Option<bool>) {
-        // Get the allowed ID from the environment variables
         let allowed_guild = env::var("ALLOWED_GUILD_ID").unwrap_or_default();
         
-        // If the ID doesn't match the Zynova server, leave immediately
         if guild.id.to_string() != allowed_guild {
             println!("⚠️ Bot was added to an unauthorized server ({}). Leaving...", guild.id);
             
-            let _ = guild.owner_id.create_dm_channel(&ctx.http).await.map(|channel| async move {
-                let _ = channel.say(&ctx.http, "This is a private bot for Zynova Development. You are not authorized to use it. Goodbye.").await;
-            });
+            // Clone the Http client to avoid borrow checker errors
+            let http = ctx.http.clone();
+            
+            // Send a DM to the owner (using `http` directly instead of a move closure)
+            if let Ok(dm) = http.create_dm_channel(guild.owner_id).await {
+                let _ = dm.say(&http, "This is a private bot for Zynova Development. You are not authorized to use it. Goodbye.").await;
+            }
 
-            // Actually leave the server
-            let _ = guild.leave(&ctx.http).await;
+            // Leave the server
+            let _ = guild.leave(&http).await;
         }
     }
 }
 
 #[tokio::main]
 async fn main() {
-    // Load .env file if it exists (for local testing)
     dotenv().ok();
 
     // Start the Dummy Web Server for UptimeRobot & Render
     tokio::spawn(async move {
         let app = Router::new().route("/", get(|| async { "Zynova Bot is alive and well!" }));
-        
-        // Render provides a PORT env variable. Default to 10000.
         let port = env::var("PORT").unwrap_or_else(|_| "10000".to_string());
         let addr = format!("0.0.0.0:{}", port);
-        
         let listener = tokio::net::TcpListener::bind(&addr).await.unwrap();
         println!("🌐 Web server listening on http://{}", addr);
-        
         axum::serve(listener, app).await.unwrap();
     });
 
@@ -156,4 +152,4 @@ async fn main() {
     if let Err(why) = client.start().await {
         println!("❌ Client error: {:?}", why);
     }
-    }
+}
