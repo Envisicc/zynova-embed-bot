@@ -8,7 +8,7 @@ use serenity::{
     },
     model::{
         application::{
-            ActionRowComponent, Command, InputTextStyle, Interaction, // <-- ALL FIXED HERE
+            ActionRowComponent, Command, InputTextStyle, Interaction,
         },
         gateway::Ready,
         Timestamp,
@@ -31,6 +31,7 @@ impl EventHandler for Handler {
     }
 
     async fn interaction_create(&self, ctx: Context, interaction: Interaction) {
+        // 1. Handle Slash Command (Show the Modal Form)
         if let Interaction::Command(command) = &interaction {
             if command.data.name == "changelog" {
                 let modal = CreateModal::new("changelog_modal", "Zynova Changelog Builder")
@@ -57,11 +58,12 @@ impl EventHandler for Handler {
                     .await;
             }
         } 
+        // 2. Handle Modal Submission (Create the Embed)
         else if let Interaction::Modal(modal) = &interaction {
             if modal.data.custom_id == "changelog_modal" {
                 let mut title = String::from("Changelog");
                 let mut changes = String::new();
-                let mut color_hex = String::from("#5865F2");
+                let mut color_hex = String::from("#5865F2"); // Default Discord blurple
 
                 for row in &modal.data.components {
                     for component in &row.components {
@@ -117,6 +119,8 @@ impl EventHandler for Handler {
             });
 
             let _ = guild.leave(&http).await;
+        } else {
+            println!("✅ Bot successfully joined the authorized server: {}", guild.name);
         }
     }
 }
@@ -125,6 +129,7 @@ impl EventHandler for Handler {
 async fn main() {
     dotenv().ok();
 
+    // 1. Start the Dummy Web Server for UptimeRobot & Render
     tokio::spawn(async move {
         let app = Router::new().route("/", get(|| async { "Zynova Bot is alive and well!" }));
         let port = env::var("PORT").unwrap_or_else(|_| "10000".to_string());
@@ -134,16 +139,40 @@ async fn main() {
         axum::serve(listener, app).await.unwrap();
     });
 
-    let token = env::var("DISCORD_TOKEN").expect("❌ Missing DISCORD_TOKEN in environment variables");
+    // 2. Check the Token explicitly
+    let token = match env::var("DISCORD_TOKEN") {
+        Ok(t) => t,
+        Err(_) => {
+            println!("❌ ERROR: DISCORD_TOKEN is missing from Render environment variables!");
+            return;
+        }
+    };
+
+    // 3. Check the Allowed Guild ID explicitly
+    let allowed_guild = match env::var("ALLOWED_GUILD_ID") {
+        Ok(g) => g,
+        Err(_) => {
+            println!("⚠️ WARNING: ALLOWED_GUILD_ID is missing! The bot will leave every server it joins.");
+            String::new()
+        }
+    };
+    
+    println!("🤖 Starting Zynova Discord Bot...");
+    println!("Allowed Guild ID set to: '{}'", allowed_guild);
+
     let intents = GatewayIntents::GUILDS;
     
-    let mut client = Client::builder(&token, intents)
-        .event_handler(Handler)
-        .await
-        .expect("❌ Error creating Discord client");
+    // 4. Catch the Client Builder Error
+    let mut client = match Client::builder(&token, intents).event_handler(Handler).await {
+        Ok(c) => c,
+        Err(e) => {
+            println!("❌ ERROR: Failed to create Discord client. Is your token valid? Error: {:?}", e);
+            return;
+        }
+    };
 
-    println!("🤖 Starting Zynova Discord Bot...");
+    println!("✅ Client built successfully. Connecting to Gateway...");
     if let Err(why) = client.start().await {
         println!("❌ Client error: {:?}", why);
     }
-            }
+                }
