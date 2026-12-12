@@ -8,8 +8,9 @@ use serenity::{
     },
     model::{
         application::{
-            Command, // FIXED: Removed `command::`
-            ActionRowComponent,
+            component::InputTextStyle, // FIXED: InputTextStyle lives here now
+            command::Command, 
+            ActionRowComponent, 
             Interaction
         },
         gateway::Ready,
@@ -40,17 +41,18 @@ impl EventHandler for Handler {
                 let modal = CreateModal::new("changelog_modal", "Zynova Changelog Builder")
                     .components(vec![
                         CreateActionRow::InputText(
-                            CreateInputText::new(serenity::builder::InputTextStyle::Short, "Version / Title", "title_input")
+                            // FIXED: Use InputTextStyle directly
+                            CreateInputText::new(InputTextStyle::Short, "Version / Title", "title_input")
                                 .placeholder("[ZYNOVA] 1.1.8")
                                 .required(true),
                         ),
                         CreateActionRow::InputText(
-                            CreateInputText::new(serenity::builder::InputTextStyle::Paragraph, "Changes", "changes_input")
+                            CreateInputText::new(InputTextStyle::Paragraph, "Changes", "changes_input")
                                 .placeholder("+ Updated latest version\n+ Fixed datamodel issues\n+ New Injector")
                                 .required(true),
                         ),
                         CreateActionRow::InputText(
-                            CreateInputText::new(serenity::builder::InputTextStyle::Short, "Color (Hex)", "color_input")
+                            CreateInputText::new(InputTextStyle::Short, "Color (Hex)", "color_input")
                                 .placeholder("#00FF00")
                                 .required(false),
                         ),
@@ -159,4 +161,4 @@ async fn main() {
     if let Err(why) = client.start().await {
         println!("❌ Client error: {:?}", why);
     }
-                }
+}
